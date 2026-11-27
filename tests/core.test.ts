@@ -1,70 +1,57 @@
 import { test, expect } from "vitest";
-import { skill, record } from "../src/learning/difficulty";
-import { rng, fuel, pattern, dock } from "../src/learning/generators";
-import { fresh, migrate } from "../src/core/storage";
-import { tick } from "../src/core/session";
-test("levels follow independent clean and struggle streaks", () => {
-  const s = skill();
-  for (const m of [0, 0, 0]) record(s, m);
-  expect(s.level).toBe(2);
-  record(s, 2);
-  record(s, 3);
-  expect(s.level).toBe(1);
+import { fresh, migrate, VERSION } from "../src/core/storage";
+import { tick, timeUp } from "../src/core/session";
+import { DISCOVERY_ORDER, STARTER_PARTS, nextDiscovery, splitPart, partId } from "../src/game/parts";
+
+test("a fresh save starts with the starter rocket", () => {
+  const s = fresh();
+  expect(s.version).toBe(VERSION);
+  expect(s.owned).toEqual(STARTER_PARTS);
+  expect(s.rocket).toEqual({ nose: "classic", fins: "classic", booster: "spark", paint: 0 });
 });
-test("seeds replay and each puzzle has a reachable solution", () => {
-  for (let l = 1; l <= 4; l++)
-    for (let i = 0; i < 80; i++) {
-      const a = rng(i),
-        b = rng(i);
-      expect(a()).toBe(b());
-      const f = fuel(l, a);
-      expect(f.target).toBeLessThanOrEqual(10);
-      expect(f.start).toBeLessThan(f.target);
-      expect(pattern(l, a).answer).toBeLessThan(3);
-      expect(dock(l, a).angle).toBeLessThan(4);
-    }
+
+test("old quiz saves keep parent settings but drop quiz progress", () => {
+  const s = migrate(JSON.stringify({ version: 1, points: 75, limit: 20, mute: true, skills: {} }));
+  expect(s.version).toBe(VERSION);
+  expect(s.limit).toBe(20);
+  expect(s.mute).toBe(true);
+  expect("points" in s).toBe(false);
+  expect(s.owned).toEqual(STARTER_PARTS);
 });
-test("migration and local midnight", () => {
-  const s = migrate('{"points":10}');
-  expect(s.points).toBe(10);
-  expect(migrate("oops")).toEqual(fresh());
-  expect(tick(s, 900000, new Date(2026, 1, 2))).toBe(true);
-  expect(tick(s, 0, new Date(2026, 1, 3))).toBe(false);
+
+test("current saves round-trip and repair missing fields", () => {
+  const s = fresh();
+  s.rocket.booster = "turbo";
+  const back = migrate(JSON.stringify({ ...s, stickers: "oops", owned: ["booster.turbo"] }));
+  expect(back.rocket.booster).toBe("turbo");
+  expect(back.stickers).toEqual([]);
+  for (const p of STARTER_PARTS) expect(back.owned).toContain(p);
 });
-test("isolated misses break clean streaks and assisted rounds reset struggle streaks", () => {
-  const s = skill();
-  for (const misses of [0, 0, 1, 0, 0]) record(s, misses);
-  expect(s.level).toBe(1);
-  record(s, 0);
-  expect(s.level).toBe(2);
-  for (const misses of [2, 1, 2]) record(s, misses);
-  expect(s.level).toBe(2);
-  expect(s.struggles).toBe(1);
+
+test("garbage and future saves fall back to a fresh save", () => {
+  expect(migrate("not json")).toEqual(fresh());
+  expect(migrate(JSON.stringify({ version: 99 }))).toEqual(fresh());
+  expect(migrate(null)).toEqual(fresh());
 });
-test("levels stay bounded and accuracy keeps only the most recent twelve rounds", () => {
-  const s = skill();
-  for (let i = 0; i < 20; i++) record(s, 0);
-  expect(s.level).toBe(4);
-  expect(s.recent).toEqual(Array(12).fill(true));
-  for (let i = 0; i < 20; i++) record(s, 2);
-  expect(s.level).toBe(1);
-  expect(s.recent).toEqual(Array(12).fill(false));
-});
-test("each generator reproduces the same full sequence for a seed", () => {
-  for (const gen of [fuel, pattern, dock]) {
-    const a = rng(7541),
-      b = rng(7541);
-    for (let i = 0; i < 20; i++)
-      expect(gen((i % 4) + 1, a)).toEqual(gen((i % 4) + 1, b));
+
+test("discoveries come in a fixed order and run out", () => {
+  const owned = [...STARTER_PARTS];
+  for (const expected of DISCOVERY_ORDER) {
+    expect(nextDiscovery(owned)).toBe(expected);
+    owned.push(expected);
   }
+  expect(nextDiscovery(owned)).toBeUndefined();
+  expect(splitPart(partId("fins", "wing"))).toEqual(["fins", "wing"]);
 });
-test("limits apply at the exact boundary and can be disabled", () => {
+
+test("play time resets at local midnight and respects the limit", () => {
   const s = fresh();
   s.limit = 10;
-  const today = new Date(2026, 0, 1, 17);
-  expect(tick(s, 599999, today)).toBe(false);
-  expect(tick(s, 1, today)).toBe(true);
+  const day = new Date(2026, 0, 1, 17);
+  expect(tick(s, 599_999, day)).toBe(false);
+  expect(tick(s, 1, day)).toBe(true);
+  expect(timeUp(s)).toBe(true);
+  expect(tick(s, 0, new Date(2026, 0, 2, 8))).toBe(false);
   s.limit = 0;
-  expect(tick(s, 900000, today)).toBe(false);
-  expect(migrate('{"version":999}')).toEqual(fresh());
+  expect(tick(s, 9_000_000, day)).toBe(false);
 });

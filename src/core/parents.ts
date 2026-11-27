@@ -1,136 +1,113 @@
-import type { Academy } from "../scenes/Academy";
-import { fresh, save } from "./storage";
-import { silence } from "./narrator";
-export function openParents(a: Academy) {
+import type Phaser from "phaser";
+import { audio } from "./audio";
+import { load, reset, save } from "./storage";
+
+/** Grown-up settings, reached by holding the gear for three seconds. */
+export function openParents(game: Phaser.Game) {
   if (document.querySelector("dialog")) return;
-  silence();
   const d = document.createElement("dialog");
   document.body.append(d);
   d.addEventListener("close", () => {
     d.remove();
-    a.lastInput = a.time.now;
-    save(a.s);
+    save();
+    audio.applySettings();
   });
   d.showModal();
-  function element<K extends keyof HTMLElementTagNameMap>(
-    tag: K,
-    text: string,
-    parent: HTMLElement = d,
-  ) {
+  game.loop.sleep();
+  d.addEventListener("close", () => game.loop.wake());
+
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = "", parent: HTMLElement = d) => {
     const e = document.createElement(tag);
     e.textContent = text;
     parent.append(e);
     return e;
-  }
-  function button(name: string, fn: () => void) {
-    element("button", name).onclick = fn;
-  }
+  };
+  const button = (name: string, fn: () => void, parent: HTMLElement = d) => {
+    const b = el("button", name, parent);
+    b.type = "button";
+    b.onclick = fn;
+    return b;
+  };
+
+  // A simple check that a grown-up is here.
+  const words = ["seven", "three", "nine"];
+  el("h2", "Grown-ups");
+  const msg = el("p", "Tap seven, three, then nine.");
+  const row = el("div");
+  row.className = "keys";
+  let n = 0;
+  for (const v of [3, 9, 7, 4])
+    button(
+      String(v),
+      () => {
+        if (String(v) === String([7, 3, 9][n])) n++;
+        else n = 0;
+        if (n === 3) settings();
+        else msg.textContent = "Tap " + words.join(", ") + ". " + n + " / 3";
+      },
+      row,
+    );
+  button("Back", () => d.close());
+
   function settings() {
+    const s = load();
     d.replaceChildren();
-    element("h2", "Parent flight deck");
-    function choice(
-      title: string,
-      values: string[],
-      current: string,
-      fn: (v: string) => void,
-    ) {
-      const row = element("label", title);
-      const sel = element("select", "", row);
-      for (const value of values) {
-        const o = element("option", value, sel);
-        o.value = value;
-      }
-      sel.value = current;
-      sel.onchange = () => fn(sel.value);
-    }
-    choice(
-      "Daily minutes",
-      ["Off", "10", "15", "20", "30"],
-      a.s.limit ? String(a.s.limit) : "Off",
-      (v) => (a.s.limit = Number(v) || 0),
-    );
-    for (const key of ["volume", "music", "rate"] as const) {
-      const row = element(
-        "label",
-        {
-          volume: "Sound volume",
-          music: "Ambient music",
-          rate: "Narration speed",
-        }[key],
-      );
-      const input = element("input", "", row);
-      input.type = "range";
-      input.min = key === "rate" ? "0.6" : "0";
-      input.max = key === "rate" ? "1.3" : "1";
-      input.step = ".05";
-      input.value = String(a.s[key]);
-      input.oninput = () => (a.s[key] = Number(input.value));
-    }
-    choice(
-      "Voice",
-      [
-        "Device voice",
-        ...(window.speechSynthesis?.getVoices() || [])
-          .filter((v) => v.localService)
-          .map((v) => v.name),
-      ],
-      a.s.voice || "Device voice",
-      (v) => (a.s.voice = v === "Device voice" ? "" : v),
-    );
-    const row = element("label", "Cadet name"),
-      name = element("input", "", row);
-    name.maxLength = 24;
-    name.value = a.s.name;
-    name.onchange = () => {
-      a.s.name = name.value.trim() || "Cadet Nova";
+    el("h2", "Grown-ups");
+
+    const check = (title: string, value: boolean, fn: (v: boolean) => void) => {
+      const label = el("label", title);
+      const input = el("input", "", label);
+      input.type = "checkbox";
+      input.checked = value;
+      input.onchange = () => {
+        fn(input.checked);
+        audio.applySettings();
+      };
     };
-    choice(
-      "Reduced motion",
-      ["Off", "On"],
-      a.s.reduced ? "On" : "Off",
-      (v) => (a.s.reduced = v === "On"),
-    );
-    element("h3", "Learning log");
-    for (const [name, s] of Object.entries(a.s.skills))
-      element(
-        "p",
-        name +
-          " · Level " +
-          s.level +
-          " · " +
-          (s.recent.length
-            ? Math.round(
-                (100 * s.recent.filter(Boolean).length) / s.recent.length,
-              ) + "% recent accuracy"
-            : "No rounds yet"),
-      );
+    const range = (title: string, value: number, fn: (v: number) => void) => {
+      const label = el("label", title);
+      const input = el("input", "", label);
+      input.type = "range";
+      input.min = "0";
+      input.max = "1";
+      input.step = "0.05";
+      input.value = String(value);
+      input.oninput = () => {
+        fn(Number(input.value));
+        audio.applySettings();
+      };
+    };
+
+    check("Sound off", s.mute, (v) => (s.mute = v));
+    range("Music", s.music, (v) => (s.music = v));
+    range("Effects", s.volume, (v) => (s.volume = v));
+    const label = el("label", "Daily play");
+    const sel = el("select", "", label);
+    for (const v of [0, 10, 15, 20, 30]) {
+      const o = el("option", v ? v + " minutes" : "No limit", sel);
+      o.value = String(v);
+    }
+    sel.value = String(s.limit);
+    sel.onchange = () => (s.limit = Number(sel.value));
+    check("Reduced motion", s.reduced, (v) => (s.reduced = v));
+
+    const mins = Math.floor(s.elapsed / 60000);
+    el("p", "Played today: " + mins + " min · Flights: " + s.flights + " · Parts found: " + (s.owned.length - 3) + " of 6").className = "note";
+
     button("Refuel for today", () => {
-      a.s.elapsed = 0;
+      s.elapsed = 0;
       d.close();
-      a.go(a.s.ready ? "hub" : "name");
     });
     button("Reset progress", () => {
       d.replaceChildren();
-      element("p", "Erase this cadet and all local stars?");
+      el("p", "Erase all parts and progress on this device?");
       button("Keep progress", settings);
-      button("Erase progress", () => {
-        a.s = fresh();
-        a.selected = -1;
+      button("Erase", () => {
+        reset();
         d.close();
-        a.go("name");
+        location.reload();
       });
     });
     button("Done", () => d.close());
   }
-  element("h2", "Grown-ups");
-  const msg = element("p", "Tap seven, three, then nine.");
-  let n = 0;
-  for (const v of [3, 9, 7])
-    button(String(v), () => {
-      if (v === [7, 3, 9][n]) n++;
-      else n = 0;
-      if (n === 3) settings();
-      else msg.textContent = "Tap seven, three, then nine.  " + n + " / 3";
-    });
-  button("Back", () => d.close());
 }
