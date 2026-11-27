@@ -1,9 +1,11 @@
+import {rng,fuel} from '../learning/generators';
+import {record} from '../learning/difficulty';
 import Phaser from 'phaser';
 import {box,oval,star,label,emblem,planet,cadet,ship,palette,worlds,type C} from '../ui/art';
 import {names,destinations} from '../content/planets';
 import {load,save} from '../core/storage';
 import {tick} from '../core/session';
-import {tone,unlock} from '../core/audio';
+import {tone,unlock,chime} from '../core/audio';
 import {speak} from '../core/narrator';
 import {pack} from '../core/familyPack';
 type Hit={id:string,x:number,y:number,w:number,h:number,fn:()=>void};
@@ -26,7 +28,17 @@ export class Academy extends Phaser.Scene{
  next(text:string,fn:()=>void){this.button('next',text,this.mid-100,this.h-77,200,54,fn,true)}
  look(){const {c,h,mid,small,t}=this;this.title('✦   CADET ACADEMY','Suit up, '+this.s.name);cadet(c,mid-52,h*.43,small?1:1.55,palette[this.s.helmet],this.s.suit,t);ship(c,mid+69,h*.43,small?.72:1.15,palette[this.s.ship],t);const keys=['helmet','suit','ship'] as const;keys.forEach((key,i)=>{const w=Math.min(126,(this.w-44)/3),x=mid+(i-1)*(w+7)-w/2,y=h*.66;this.button(key,['Helmet','Suit','Ship'][i],x,y,w,80,()=>{this.s[key]=(this.s[key]+1)%(key==='suit'?4:6);this.say(key,['Helmet','Suit pattern','Ship color'][i]);save(this.s)});oval(c,x+w/2,y+66,8,4,palette[this.s[key]])});this.next('Liftoff   →',()=>{this.s.ready=true;save(this.s);this.go('hub')})}
  map(){const {c,w,h,small,mid,t}=this;this.title('✦   FLIGHT DECK','Your solar system');const goal=destinations.find(d=>!this.s.badges.includes(d.name))?.id||1;const xy=small?[[.07,.37],[.37,.32],[.72,.43],[.33,.55],[.72,.63],[.29,.75],[.8,.8]]:[[.03,.5],[.21,.45],[.38,.58],[.53,.37],[.69,.53],[.83,.38],[.93,.65]];worlds.forEach((name,i)=>{const x=mid+(w*xy[i][0]-mid)*this.zoom+this.pan,y=h*xy[i][1],r=(small?32:47)*(i===0?1.35:i===2?.74:1);c.save();if(i>3)c.globalAlpha=.55;planet(c,x,y,r,i,t);c.restore();label(c,name+(i>3?'  ☾':''),x,y+r+17,small?15:19);if(i===goal)star(c,x+r*.85,y-r*.82,8+Math.sin(t)*2,'#ffda87');if(i===this.id)ship(c,x+Math.cos(t*.45)*r,y+Math.sin(t*.45)*r,.28,palette[this.s.ship],t);this.hit('world'+i,x-Math.max(40,r),y-r,Math.max(80,r*2),Math.max(80,r*2+25),()=>{if(i>=1&&i<=3){this.id=i;this.go('brief')}else this.say('world'+i,i===0?'Our sun keeps every planet warm.':i===4&&this.s.badges.length===3?'Jupiter is waking up. More adventures coming soon!':'This planet is sleeping.')})});label(c,'★ '+this.s.points+'    ·    '+['Cadet','Pilot','Commander','Captain'][Math.min(3,Math.floor(this.s.points/25))],mid,h-40,21,'#ffce80');this.button('zoom','±',w-61,h-64,45,42,()=>this.zoom=this.zoom>1?.85:1.2)}
- parents(){} problemState(){return {}} drop(_id:string,_x:number,_y:number){return false}
- begin(){this.go('hub')}
- activity(){const d=destinations[this.id-1];this.title(d.name.toUpperCase(),d.title);planet(this.c,this.mid,this.h*.48,72,this.id,this.t);this.next('Launch   →',()=>this.begin())}
+ parents(){}
+ round=0;misses=0;filled=0;goal=3;start=0;random=rng(Date.now());skillKey:keyof typeof this.s.skills='counting';wonAt=0;hintAt=0;answer=0;items:number[]=[];angle=0;mirrored=false;targetMirror=false;
+ problemState(){return {round:this.round,goal:this.goal,filled:this.filled,answer:this.answer,angle:this.angle,mirror:this.mirrored,targetMirror:this.targetMirror,won:!!this.wonAt}}
+ drop(id:string,x:number,y:number){return id.startsWith('cell')&&Math.abs(x-this.mid)<120&&Math.abs(y-this.h*.49)<120}
+ begin(){this.round=0;this.go('mission');this.newRound()}
+ newRound(){this.misses=0;this.wonAt=0;this.hintAt=0;this.lastInput=this.time.now;this.makePuzzle()}
+ makePuzzle(){const level=this.s.skills.counting.level;this.skillKey=level>=3?'addition':'counting';const p=fuel(this.skillKey==='addition'?Math.max(3,this.s.skills.addition.level):level,this.random);this.goal=p.target;this.start=p.start;this.filled=p.start;this.say('fuel','Fill the tank to '+this.goal+'. Tap or drag a fuel cell into the tank.')}
+ miss(line:string){this.misses++;this.hintAt=this.clock;this.say('hint'+this.id,line);tone(this.s,195,.24)}
+ win(){record(this.s.skills[this.skillKey],this.misses);this.wonAt=this.clock;chime(this.s,this.round);if(this.motion)this.cameras.main.shake(120,.0015);this.say('success'+this.id,['','Ignition! Up we go!','Wheels rolling!','Cargo docked!'][this.id]);save(this.s)}
+ afterWin(){if(++this.round<5)this.newRound();else{const d=destinations[this.id-1];this.s.points+=25;if(!this.s.badges.includes(d.name))this.s.badges.push(d.name);save(this.s);this.go('reward');this.say('reward','Mission complete! You earned twenty five stars!')}}
+ fuelBoard(){const {c,mid,h,t}=this;const y=h*.46;const frac=this.wonAt?Math.min(1,(this.clock-this.wonAt)/1400):0;ship(c,mid-79,y-frac*h*.5,.85,palette[this.s.ship],t);const x=mid-20;box(c,x,y-66,96,125,24,'#353758','#a6b2dc');box(c,x+10,y+46-98*this.filled/this.goal,76,Math.max(3,98*this.filled/this.goal),8,'#69d8c7');label(c,''+this.goal,x+48,y-19,43);for(let i=0;i<this.goal;i++)oval(c,x+15+(i%5)*16,y+15+Math.floor(i/5)*16,5,5,i<this.filled?'#fff1b3':'#9294ba');if(this.start)label(c,this.start+' + '+(this.filled-this.start),mid,y+89,23);if(this.wonAt)return;for(let i=1;i<=3;i++){const w=Math.min(126,(this.w-40)/3),bx=mid+(i-2)*(w+7)-w/2,by=h*.69;this.button('cell'+i,'',bx,by,w,86,()=>{if(this.filled+i>this.goal)this.miss('Boop! Try a smaller fuel cell.');else{this.filled+=i;if(this.filled===this.goal)this.win();else this.say('fuel.count',this.filled+' in the tank. We need '+(this.goal-this.filled)+' more.')}});for(let j=0;j<i;j++)box(c,bx+w/2+(j-(i-1)/2)*19-7,by+19,14,28,5,palette[i]);label(c,''+i,bx+w/2,by+65,19);if(this.misses>=2&&i>this.goal-this.filled)this.hits.pop()}}
+ activity(){const {c,mid,h}=this,d=destinations[this.id-1];if(this.page==='brief'){this.title(d.name.toUpperCase(),d.title);planet(c,mid,h*.46,76,this.id,this.t);this.next('Launch   →',()=>this.begin());return}if(this.page==='mission'){this.title(d.name.toUpperCase()+'     •     '+(this.round+1)+' / 5',d.title);for(let i=0;i<5;i++)box(c,mid-75+i*31,h*.27,25,6,3,i<=this.round?'#8de4cc':'#535270');this.board();if(this.wonAt&&this.clock-this.wonAt>=1450)this.afterWin();return}this.title('★   FLIGHT LOG','Mission complete!');emblem(c,1,mid,h*.47,80,this.t);label(c,'+25 stars',mid,h*.69,29,'#ffd790');this.next('Flight deck   →',()=>this.go('hub'))}
+ board(){this.fuelBoard()}
 }
