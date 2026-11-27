@@ -1,0 +1,6 @@
+node_modules/
+dist/
+family-pack/
+.env*
+test-results/
+playwright-report/
