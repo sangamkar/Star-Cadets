@@ -46,6 +46,15 @@ export class Academy extends Phaser.Scene {
   t = 0;
   entered = 0;
   lastInput = 0;
+  released = "";
+  releasedAt = -1000;
+  flight?: {
+    fromX: number;
+    fromY: number;
+    toX: number;
+    toY: number;
+    start: number;
+  };
   line = "";
   lineId = "";
   down?: Hit;
@@ -92,6 +101,8 @@ export class Academy extends Phaser.Scene {
       this.down = undefined;
       this.hold = 0;
       if (!d) return;
+      this.released = d.id;
+      this.releasedAt = this.time.now;
       if (this.inside(d, p.x, p.y) || this.drop(d.id, p.x, p.y)) {
         tone(this.s, 460, 0.1);
         d.fn();
@@ -211,6 +222,24 @@ export class Academy extends Phaser.Scene {
     else if (this.page === "hub") this.map();
     else this.activity();
     this.guidance();
+    if (this.down?.id.startsWith("cell") && this.page === "mission") {
+      const p = this.input.activePointer;
+      if (
+        Phaser.Math.Distance.Between(p.x, p.y, this.startX, this.startY) > 8
+      ) {
+        const n = Number(this.down.id.slice(4));
+        for (let i = 0; i < n; i++)
+          box(
+            this.c,
+            p.x + (i - (n - 1) / 2) * 18 - 7,
+            p.y - 18,
+            14,
+            28,
+            5,
+            palette[n],
+          );
+      }
+    }
     this.canvas.refresh();
   }
   sky() {
@@ -259,6 +288,20 @@ export class Academy extends Phaser.Scene {
     accent = false,
   ) {
     const { c } = this;
+    c.save();
+    if (this.motion) {
+      const age = this.clock - this.releasedAt;
+      const scale =
+        this.down?.id === id
+          ? 0.96
+          : this.released === id && age < 350
+            ? 1 +
+              0.06 * Math.sin((age / 350) * Math.PI * 2) * Math.exp(-age / 120)
+            : 1;
+      c.translate(x + w / 2, y + h / 2);
+      c.scale(scale, scale);
+      c.translate(-x - w / 2, -y - h / 2);
+    }
     box(c, x, y + 4, w, h, Math.min(22, h / 2), accent ? "#a56d24" : "#10132a");
     box(
       c,
@@ -278,6 +321,7 @@ export class Academy extends Phaser.Scene {
       Math.min(23, w * 0.24),
       accent ? "#372b38" : "#eeeaff",
     );
+    c.restore();
     this.hit(
       id,
       Math.max(
@@ -467,7 +511,7 @@ export class Academy extends Phaser.Scene {
           6,
           "#ffcf80",
         );
-      if (i === this.id)
+      if (i === this.id && !this.flight)
         ship(
           c,
           x + Math.cos(t * 0.45) * r,
@@ -475,6 +519,7 @@ export class Academy extends Phaser.Scene {
           0.28,
           palette[this.s.ship],
           t,
+          this.s.badges,
         );
       this.hit(
         "world" + i,
@@ -484,8 +529,16 @@ export class Academy extends Phaser.Scene {
         Math.max(80, r * 2 + 25),
         () => {
           if (i >= 1 && i <= 3) {
+            if (this.flight) return;
+            const origin = xy[this.id];
+            this.flight = {
+              fromX: mid + (w * origin[0] - mid) * this.zoom + this.pan,
+              fromY: h * origin[1],
+              toX: x,
+              toY: y,
+              start: this.clock,
+            };
             this.id = i;
-            this.go("brief");
           } else
             this.say(
               "world" + i,
@@ -511,6 +564,24 @@ export class Academy extends Phaser.Scene {
       21,
       "#ffce80",
     );
+    if (this.flight) {
+      const f = this.flight,
+        u = Math.min(1, (this.clock - f.start) / (this.motion ? 700 : 120)),
+        ease = u * u * (3 - 2 * u);
+      ship(
+        c,
+        f.fromX + (f.toX - f.fromX) * ease,
+        f.fromY + (f.toY - f.fromY) * ease - Math.sin(u * Math.PI) * 34,
+        0.42,
+        palette[this.s.ship],
+        t,
+        this.s.badges,
+      );
+      if (u === 1) {
+        this.flight = undefined;
+        this.go("brief");
+      }
+    }
     this.button(
       "zoom",
       "±",

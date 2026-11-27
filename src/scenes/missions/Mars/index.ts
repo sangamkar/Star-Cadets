@@ -29,6 +29,10 @@ export function cargo(a: Academy) {
     y = h * 0.47,
     f = a.wonAt ? Math.min(1, (a.clock - a.wonAt) / 650) : 0;
   box(c, mid + 24, y - 60, 112, 120, 21, "#565781", "#99a0bd");
+  for (let i = 0; i < a.round + (a.wonAt ? 1 : 0); i++) {
+    box(c, mid + 22 + i * 21, y + 57, 19, 12, 4, "#6ac3cf");
+    box(c, mid + 26 + i * 21, y + 60, 5, 4, 2, "#e2ffbc");
+  }
   module(c, mid + 80, y, a.answer, a.targetMirror, true);
   module(c, mid - 74 + 154 * f, y, a.angle, a.mirrored, false);
   if (a.wonAt) return;

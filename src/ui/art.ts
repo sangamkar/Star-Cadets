@@ -90,11 +90,18 @@ export function ship(
   k: number,
   color: string,
   t: number,
+  badges: readonly string[] = [],
 ) {
   c.save();
   c.translate(x, y);
   c.scale(k, k);
   c.rotate(0.48);
+  if (badges.includes("Earth")) {
+    for (let i = 1; i <= 5; i++)
+      star(c, Math.sin(t * 2 + i) * i * 2, 50 + i * 7, 4 - i * 0.4, "#ffcf80");
+  }
+  if (badges.includes("Moon"))
+    path(c, "M-12 3 L-42 22 -43 37 -12 22 M12 3 L42 22 43 37 12 22", "#73e2d7");
   path(c, "M-14 25 Q-18 47 0 67 Q18 46 13 25", "#ff855c");
   oval(c, 0, 38, 6, 10 + Math.sin(t) * 3, "#ffdc7d");
   path(
@@ -113,6 +120,7 @@ export function ship(
   oval(c, 0, -4, 12, 13, "#9b92c7");
   oval(c, 0, -5, 9, 10, "#28365b");
   oval(c, -3, -8, 4, 3, "#93f4ec");
+  if (badges.includes("Mars")) star(c, 0, 16, 7, "#9c6fc2");
   box(c, -14, 25, 28, 8, 3, "#51436b");
   c.restore();
 }

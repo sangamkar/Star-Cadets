@@ -4,8 +4,20 @@ export function fuelBoard(a: Academy) {
   const { c, mid, h, t } = a;
   const y = h * 0.46;
   const frac = a.wonAt ? Math.min(1, (a.clock - a.wonAt) / 1400) : 0;
-  ship(c, mid - 79, y - frac * h * 0.5, 0.85, palette[a.s.ship], t);
-  const x = mid - 20;
+  ship(c, mid - 79, y - frac * h * 0.5, 0.85, palette[a.s.ship], t, a.s.badges);
+  const wobble =
+    a.motion && a.hintAt ? Math.max(0, 1 - (a.clock - a.hintAt) / 650) : 0;
+  const x = mid - 20 + Math.sin(wobble * 22) * wobble * 8;
+  if (wobble > 0)
+    box(
+      c,
+      x + 82 + (1 - wobble) * 40,
+      y - 24 - Math.sin(wobble * Math.PI) * 60,
+      16,
+      28,
+      5,
+      palette[2],
+    );
   box(c, x, y - 66, 96, 125, 24, "#353758", "#a6b2dc");
   box(
     c,

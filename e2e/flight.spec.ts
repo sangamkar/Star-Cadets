@@ -44,6 +44,7 @@ test("enroll, fly and earn mission stars locally", async ({ page }) => {
   await shot(page, "hub");
   for (const id of [1, 2, 3]) {
     await tap(page, "world" + id);
+    await expect.poll(async () => (await state(page)).page).toBe("brief");
     await shot(page, "brief" + id);
     await tap(page, "next");
     await shot(page, "mission" + id);
