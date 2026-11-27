@@ -21,6 +21,10 @@ export const missions: Record<
       a.goal = p.target;
       a.start = p.start;
       a.filled = p.start;
+      if (a.start) {
+        a.say("combine", "Join two fuel tanks to reach " + a.goal + ".");
+        return;
+      }
       a.say(
         "fuel",
         "Fill the tank to " +

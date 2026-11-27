@@ -57,7 +57,9 @@ test("enroll, fly and earn mission stars locally", async ({ page }) => {
       await tap(
         page,
         id === 1
-          ? "cell" + Math.min(3, p.goal - p.filled)
+          ? p.start
+            ? "tank" + (p.goal - p.start)
+            : "cell" + Math.min(3, p.goal - p.filled)
           : id === 2
             ? "part" + p.answer
             : p.angle !== p.answer
@@ -100,4 +102,37 @@ test("daily refuel needs a held parent key and challenge", async ({ page }) => {
   await shot(page, "parents");
   await page.getByRole("button", { name: "Refuel for today" }).click();
   await expect.poll(async () => (await state(page)).page).toBe("hub");
+});
+
+test("advanced fuel tanks combine and the session waits for landing", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "star-cadets.save",
+      JSON.stringify({
+        version: 1,
+        ready: true,
+        skills: { counting: { level: 3, streak: 0, struggles: 0, recent: [] } },
+      }),
+    ),
+  );
+  await page.goto("/");
+  await tap(page, "world1");
+  await tap(page, "next");
+  await expect
+    .poll(async () => (await state(page)).problem.start)
+    .toBeGreaterThan(0);
+  await shot(page, "addition");
+  await page.evaluate(() => window.__game.advance(900000));
+  expect((await state(page)).page).toBe("mission");
+  for (let round = 0; round < 5; round++) {
+    await expect
+      .poll(async () => (await state(page)).problem.round)
+      .toBe(round);
+    const p = (await state(page)).problem;
+    await tap(page, "tank" + (p.goal - p.start));
+  }
+  await expect.poll(async () => (await state(page)).page).toBe("rest");
+  expect((await state(page)).save.points).toBe(25);
 });

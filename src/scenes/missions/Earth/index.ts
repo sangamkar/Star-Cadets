@@ -38,8 +38,50 @@ export function fuelBoard(a: Academy) {
       5,
       i < a.filled ? "#fff1b3" : "#9294ba",
     );
-  if (a.start)
-    label(c, a.start + " + " + (a.filled - a.start), mid, y + 89, 23);
+  if (a.start) {
+    label(
+      c,
+      a.start + " + " + (a.wonAt ? a.goal - a.start : "?") + " = " + a.goal,
+      mid,
+      y + 89,
+      23,
+    );
+    if (a.wonAt) return;
+    const needed = a.goal - a.start;
+    const amounts = [
+      needed,
+      needed === 1 ? 2 : needed - 1,
+      needed <= 8 ? needed + 2 : 6,
+    ];
+    for (let i = 0; i < 3; i++) {
+      const amount = amounts[(i + a.round) % 3],
+        w = Math.min(126, (a.w - 40) / 3),
+        x = mid + (i - 1) * (w + 7) - w / 2,
+        by = h * 0.69;
+      a.button("tank" + amount, "", x, by, w, 86, () => {
+        if (amount === needed) {
+          a.filled = a.goal;
+          a.win();
+        } else a.miss("Boop! Try a smaller fuel cell.");
+      });
+      box(c, x + w / 2 - 24, by + 10, 48, 43, 9, "#234a59", "#8ce1cd");
+      for (let n = 0; n < amount; n++)
+        oval(
+          c,
+          x + w / 2 - 15 + (n % 4) * 10,
+          by + 20 + Math.floor(n / 4) * 9,
+          3,
+          3,
+          "#ffda90",
+        );
+      label(c, String(amount), x + w / 2, by + 68, 20);
+      if (a.misses >= 2 && i === (4 - (a.round % 3)) % 3) {
+        a.hits.pop();
+        box(c, x, by, w, 86, 18, "#11132eaa");
+      }
+    }
+    return;
+  }
   if (a.wonAt) return;
   for (let i = 1; i <= 3; i++) {
     const w = Math.min(126, (a.w - 40) / 3),

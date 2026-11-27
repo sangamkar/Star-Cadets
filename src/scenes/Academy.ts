@@ -222,7 +222,10 @@ export class Academy extends Phaser.Scene {
     else if (this.page === "hub") this.map();
     else this.activity();
     this.guidance();
-    if (this.down?.id.startsWith("cell") && this.page === "mission") {
+    if (
+      this.down?.id.startsWith("cell") &&
+      this.page === "mission"
+    ) {
       const p = this.input.activePointer;
       if (
         Phaser.Math.Distance.Between(p.x, p.y, this.startX, this.startY) > 8
@@ -607,7 +610,9 @@ export class Academy extends Phaser.Scene {
                 1)
             : this.page === "mission"
               ? this.id === 1
-                ? "cell1"
+                ? this.start
+                  ? "tank" + (this.goal - this.start)
+                  : "cell1"
                 : this.id === 2
                   ? "part" + this.answer
                   : this.angle !== this.answer
@@ -663,6 +668,7 @@ export class Academy extends Phaser.Scene {
     return {
       round: this.round,
       goal: this.goal,
+      start: this.start,
       filled: this.filled,
       answer: this.answer,
       angle: this.angle,
@@ -673,7 +679,7 @@ export class Academy extends Phaser.Scene {
   }
   drop(id: string, x: number, y: number) {
     return (
-      id.startsWith("cell") &&
+      (id.startsWith("cell") || id.startsWith("tank")) &&
       Math.abs(x - this.mid) < 120 &&
       Math.abs(y - this.h * 0.49) < 120
     );
