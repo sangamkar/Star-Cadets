@@ -1,0 +1,4 @@
+- Play time accrues during visible play. The limit follows the device's local calendar and an active mission finishes before refueling.
+- Keep addition totals within ten and present the starting quantity in the tank.
+- Each control for spacesuit customization cycles its choices to keep the mobile layout spacious.
+- Local speech voices protect offline play. A bundled synthetic navigator speaks core instructions on devices without a local voice.
