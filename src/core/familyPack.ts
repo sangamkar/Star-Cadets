@@ -1,18 +1,20 @@
+/**
+ * Optional private customisations, loaded from the gitignored family-pack/
+ * folder only when built with VITE_FAMILY_PACK=1.
+ */
 type Pack = {
   cadetName?: string;
-  lines?: Record<string, string>;
-  art?: Record<string, string>;
+  /** Recorded clips for big moments, e.g. { "cheer": "audio/woohoo.m4a" }. */
+  clips?: Record<string, string>;
 };
+
 export let pack: Pack = {};
+
 export function asset(path?: string) {
-  if (
-    !path ||
-    !/^([\w.-]+\/)*[\w.-]+$/.test(path) ||
-    path.split("/").includes("..")
-  )
-    return;
+  if (!path || !/^([\w.-]+\/)*[\w.-]+$/.test(path) || path.split("/").includes("..")) return;
   return "./family-pack/" + path;
 }
+
 export async function loadPack() {
   if (import.meta.env.VITE_FAMILY_PACK !== "1") return;
   try {
@@ -22,16 +24,16 @@ export async function loadPack() {
     /* Optional pack. */
   }
 }
-const art = new Map<string, HTMLImageElement>();
-export function prepareArt() {
-  for (const [key, value] of Object.entries(pack.art || {})) {
-    const url = asset(value);
-    if (!url) continue;
-    const image = new Image();
-    image.onload = () => art.set(key, image);
-    image.src = url;
-  }
-}
-export function drawing(key: string) {
-  return art.get(key);
+
+let playing: HTMLAudioElement | undefined;
+
+/** Play a recorded family clip if there is one. Returns true if it played. */
+export function clip(id: string, volume: number) {
+  const url = asset(pack.clips?.[id]);
+  if (!url) return false;
+  playing?.pause();
+  playing = new Audio(url);
+  playing.volume = volume;
+  void playing.play().catch(() => {});
+  return true;
 }

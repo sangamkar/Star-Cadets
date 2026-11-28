@@ -2,10 +2,14 @@ import { defineConfig } from "@playwright/test";
 import { existsSync } from "node:fs";
 export default defineConfig({
   testDir: "e2e",
-  workers: 2,
+  workers: 1,
+  retries: 1,
+  timeout: 90000,
   use: {
     baseURL: "http://localhost:4173",
     launchOptions: {
+      // A game needs real GPU rendering; software WebGL is too slow for the flows.
+      args: ["--use-gl=angle", "--enable-gpu", "--ignore-gpu-blocklist"],
       executablePath: existsSync("/usr/bin/chromium")
         ? "/usr/bin/chromium"
         : undefined,

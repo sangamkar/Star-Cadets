@@ -1,138 +1,176 @@
 import { test, expect, type Page } from "@playwright/test";
+
+const ORIGIN = "http://localhost:4173";
+
 async function state(page: Page) {
-  return page.evaluate(() => window.__game?.state());
+  return page.evaluate(() => window.__game.state());
 }
-async function tap(page: Page, id: string) {
-  let p;
-  await expect
-    .poll(async () => {
-      p = (await state(page))?.hits.find((h: { id: string }) => h.id === id);
-      return !!p;
-    })
-    .toBe(true);
-  await page.mouse.click(p!.x, p!.y);
+
+async function inScene(page: Page, key: string, timeout = 20000) {
+  await page.waitForFunction((k) => window.__game?.state().scenes.includes(k), key, { timeout });
 }
-async function shot(page: Page, scene: string) {
-  await page.waitForTimeout(280);
-  await page.screenshot({
-    path:
-      "test-results/screenshots/" +
-      page.viewportSize()!.width +
-      "-" +
-      scene +
-      ".png",
-  });
+
+async function shot(page: Page, name: string) {
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `test-results/screenshots/${page.viewportSize()!.width}-${name}.png` });
 }
-test("enroll, fly and earn mission stars locally", async ({ page }) => {
-  test.setTimeout(180000);
+
+async function fresh(page: Page) {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await inScene(page, "Launch");
+}
+
+test("launch, fly, land, find a part, snap it on and relaunch", async ({ page }) => {
+  test.setTimeout(240000);
   const leaks: string[] = [];
   page.on("request", (r) => {
-    if (
-      /^https?:/.test(r.url()) &&
-      new URL(r.url()).origin !== "http://localhost:4173"
-    )
-      leaks.push(r.url());
+    if (/^https?:/.test(r.url()) && new URL(r.url()).origin !== ORIGIN) leaks.push(r.url());
   });
-  await page.goto("/");
-  await tap(page, "name1");
-  await shot(page, "name");
-  await tap(page, "next");
-  await shot(page, "look");
-  await tap(page, "next");
-  await shot(page, "launch");
-  await expect.poll(async () => (await state(page)).page).toBe("hub");
-  await shot(page, "hub");
-  for (const id of [1, 2, 3]) {
-    await tap(page, "world" + id);
-    await expect.poll(async () => (await state(page)).page).toBe("brief");
-    await shot(page, "brief" + id);
-    await tap(page, "next");
-    await shot(page, "mission" + id);
-    while ((await state(page)).page === "mission") {
-      const p = (await state(page)).problem;
-      if (p.won) {
-        await page.waitForTimeout(150);
-        continue;
-      }
-      await tap(
-        page,
-        id === 1
-          ? p.start
-            ? "tank" + (p.goal - p.start)
-            : "cell" + Math.min(3, p.goal - p.filled)
-          : id === 2
-            ? "part" + p.answer
-            : p.angle !== p.answer
-              ? "turn"
-              : p.mirror !== p.targetMirror
-                ? "flip"
-                : "dock",
-      );
-      await page.waitForTimeout(70);
-    }
-    await shot(page, "reward");
-    await tap(page, "next");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  await fresh(page);
+  await shot(page, "01-launch");
+
+  // Hold anywhere to fire the engines; no text, no menus.
+  const vp = page.viewportSize()!;
+  await page.mouse.move(vp.width / 2, vp.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1800);
+  await page.mouse.up();
+  await shot(page, "02-liftoff");
+  await inScene(page, "Space");
+  await shot(page, "03-space");
+
+  // Steering toward the finger moves the rocket.
+  const before = (await state(page)).rocket!;
+  await page.mouse.move(vp.width * 0.85, vp.height * 0.3);
+  await page.mouse.down();
+  await page.waitForTimeout(1200);
+  await page.mouse.up();
+  const after = (await state(page)).rocket!;
+  expect(after.x).toBeGreaterThan(before.x + 50);
+
+  for (let i = 0; i < 5; i++) {
+    await page.evaluate(() => window.__game.collectShard());
+    await page.waitForTimeout(250);
   }
+  expect((await state(page)).save.shards).toBeGreaterThanOrEqual(5);
+  await shot(page, "04-shards");
+
+  await page.evaluate(() => window.__game.approachMoon());
+  await page.waitForFunction(() => window.__game.state().rocket?.landed, null, { timeout: 10000 });
+  await shot(page, "05-landed");
+  await inScene(page, "Moon");
+  await shot(page, "06-moon");
+
+  // Hold the right side to drive.
+  await page.mouse.move(vp.width * 0.85, vp.height * 0.6);
+  await page.mouse.down();
+  await page.waitForTimeout(1500);
+  await page.mouse.up();
+  await shot(page, "07-driving");
+
+  await page.evaluate(() => window.__game.driveToCrate());
+  await page.waitForFunction(() => window.__game.crateOpened(), null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__game.state().save.owned.includes("booster.turbo"), null, { timeout: 5000 });
+  await shot(page, "08-crate");
+
+  // The glowing garage button takes us to the workshop.
+  await page.waitForTimeout(1400);
+  const z = Math.min(vp.height / 1080, vp.width / 1100);
+  await page.mouse.click(vp.width - 110 * z, vp.height - 110 * z);
+  await inScene(page, "Garage");
+  await shot(page, "09-garage");
+  expect(await page.evaluate(() => window.__game.tray())).toContain("booster.turbo");
+  expect(await page.evaluate(() => window.__game.equipFirst())).toBe("booster.turbo");
+  await page.waitForTimeout(600);
+  await shot(page, "10-equipped");
+  const s = (await state(page)).save;
+  expect(s.rocket.booster).toBe("turbo");
+  expect(s.unseen).toEqual([]);
+
+  // Progress survives a reload.
   await page.reload();
-  await expect.poll(async () => (await state(page))?.save.points).toBe(75);
+  await inScene(page, "Launch");
+  expect((await state(page)).save.rocket.booster).toBe("turbo");
+
+  expect(errors).toEqual([]);
   expect(leaks).toEqual([]);
 });
-test("daily refuel needs a held parent key and challenge", async ({ page }) => {
-  await page.goto("/");
-  await tap(page, "name1");
-  await tap(page, "next");
-  await tap(page, "next");
-  await expect.poll(async () => (await state(page)).page).toBe("hub");
-  await page.evaluate(() => window.__game.advance(900000));
-  await expect.poll(async () => (await state(page)).page).toBe("rest");
-  await shot(page, "rest");
-  await tap(page, "parents");
-  await expect(page.locator("dialog")).toHaveCount(0);
-  const p = (await state(page)).hits.find(
-    (v: { id: string }) => v.id === "parents",
-  );
-  await page.mouse.move(p.x, p.y);
-  await page.mouse.down();
-  await page.waitForTimeout(3200);
-  await page.mouse.up();
-  await expect(page.locator("dialog")).toBeVisible();
-  await shot(page, "gate");
-  for (const v of ["7", "3", "9"])
-    await page.getByRole("button", { name: v, exact: true }).click();
-  await shot(page, "parents");
-  await page.getByRole("button", { name: "Refuel for today" }).click();
-  await expect.poll(async () => (await state(page)).page).toBe("hub");
+
+test("canvas renders one pixel per device pixel on Retina", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2 });
+  const page = await ctx.newPage();
+  await page.goto(ORIGIN + "/");
+  await inScene(page, "Launch");
+  const c = await page.evaluate(() => {
+    const el = document.querySelector("canvas")!;
+    return { w: el.width, css: el.clientWidth };
+  });
+  expect(c.w).toBeGreaterThanOrEqual(c.css * 2 * 0.95);
+  await ctx.close();
 });
 
-test("advanced fuel tanks combine and the session waits for landing", async ({
-  page,
-}) => {
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      "star-cadets.save",
-      JSON.stringify({
-        version: 1,
-        ready: true,
-        skills: { counting: { level: 3, streak: 0, struggles: 0, recent: [] } },
+test("flight keeps a smooth frame rate", async ({ page }) => {
+  await fresh(page);
+  const vp = page.viewportSize()!;
+  await page.mouse.move(vp.width / 2, vp.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1800);
+  await page.mouse.up();
+  await inScene(page, "Space");
+  await page.mouse.move(vp.width * 0.9, vp.height * 0.4);
+  await page.mouse.down();
+  const avg = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const times: number[] = [];
+        let last = performance.now();
+        const start = last;
+        const frame = (t: number) => {
+          times.push(t - last);
+          last = t;
+          if (t - start < 5000) requestAnimationFrame(frame);
+          else resolve(times.reduce((a, b) => a + b, 0) / times.length);
+        };
+        requestAnimationFrame(frame);
       }),
-    ),
   );
-  await page.goto("/");
-  await tap(page, "world1");
-  await tap(page, "next");
-  await expect
-    .poll(async () => (await state(page)).problem.start)
-    .toBeGreaterThan(0);
-  await shot(page, "addition");
-  await page.evaluate(() => window.__game.advance(900000));
-  expect((await state(page)).page).toBe("mission");
-  for (let round = 0; round < 5; round++) {
-    await expect
-      .poll(async () => (await state(page)).problem.round)
-      .toBe(round);
-    const p = (await state(page)).problem;
-    await tap(page, "tank" + (p.goal - p.start));
-  }
-  await expect.poll(async () => (await state(page)).page).toBe("rest");
-  expect((await state(page)).save.points).toBe(25);
+  await page.mouse.up();
+  console.log("average frame ms", avg.toFixed(1));
+  expect(avg).toBeLessThan(20);
+});
+
+test("the parent gear needs a three-second hold and an adult check", async ({ page }) => {
+  await fresh(page);
+  const vp = page.viewportSize()!;
+  const z = Math.min(vp.height / 1080, vp.width / 1100);
+  const gear = { x: vp.width - 56 * z, y: 56 * z };
+  await page.mouse.click(gear.x, gear.y);
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await page.mouse.move(gear.x, gear.y);
+  await page.mouse.down();
+  await page.waitForTimeout(3300);
+  await page.mouse.up();
+  await expect(page.locator("dialog")).toBeVisible();
+  for (const v of ["7", "3", "9"]) await page.getByRole("button", { name: v, exact: true }).click();
+  await expect(page.getByText("Daily play")).toBeVisible();
+  await shot(page, "11-parents");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator("dialog")).toHaveCount(0);
+});
+
+test("when play time is up the next stop is the overnight rest", async ({ page }) => {
+  await fresh(page);
+  await page.evaluate(() => window.__game.advance(16 * 60000));
+  const vp = page.viewportSize()!;
+  await page.mouse.move(vp.width / 2, vp.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1800);
+  await page.mouse.up();
+  await inScene(page, "Rest");
+  await shot(page, "12-rest");
 });
