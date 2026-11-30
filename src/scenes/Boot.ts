@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { makeTextures, makeRocket, makePart } from "../art/textures";
+import { makeGalaxyTextures } from "../art/galaxy";
 import { load } from "../core/storage";
 import { VARIANTS, type Slot } from "../game/parts";
 
@@ -10,6 +11,7 @@ export class Boot extends Phaser.Scene {
   }
   create() {
     makeTextures(this);
+    makeGalaxyTextures(this);
     const s = load();
     makeRocket(this, s.rocket);
     for (const slot of Object.keys(VARIANTS) as Slot[])

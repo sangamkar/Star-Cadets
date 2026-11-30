@@ -4,7 +4,7 @@ import { audio } from "../core/audio";
 import { load, save } from "../core/storage";
 import { zoomFor } from "../core/view";
 import { bob, burst, calm, confetti, ghostHand, shake, squash } from "../game/fx";
-import { arrive, go } from "../game/flow";
+import { arrive, go, homeButton } from "../game/flow";
 import { nextDiscovery, splitPart } from "../game/parts";
 
 type MBody = MatterJS.BodyType;
@@ -259,6 +259,7 @@ export class Moon extends Phaser.Scene {
 
     audio.setMood("moon");
     arrive(this);
+    homeButton(this);
     if (!s.taught.includes("drive")) this.time.delayedCall(1200, () => this.showHint());
   }
 

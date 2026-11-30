@@ -4,7 +4,7 @@ import { audio } from "../core/audio";
 import { load, save } from "../core/storage";
 import { fitStatic } from "../core/view";
 import { bob, burst, calm, ghostHand, shake, squash } from "../game/fx";
-import { arrive, go } from "../game/flow";
+import { arrive, go, homeButton } from "../game/flow";
 import { PAINTS, VARIANTS, partId, splitPart, type Slot } from "../game/parts";
 
 const SLOTS: Slot[] = ["fins", "booster", "nose"];
@@ -154,6 +154,7 @@ export class Garage extends Phaser.Scene {
 
     audio.setMood("garage");
     arrive(this);
+    homeButton(this);
     const fresh = this.cards.find((c) => s.unseen.includes(c.id));
     if (fresh) this.time.delayedCall(900, () => this.showHint(fresh));
   }
@@ -284,6 +285,6 @@ export class Garage extends Phaser.Scene {
     for (const k of Object.keys(this.layers) as (Slot | "body")[])
       this.tweens.add({ targets: this.layers[k]!, y: -600, duration: 700, ease: "Quad.easeIn" });
     burst(this, this.rx, this.ry + 220, { key: "puff", count: 30, speed: 500, tint: 0xf1e8ff, scale: 2, life: 1200 });
-    this.time.delayedCall(500, () => go(this, "Space"));
+    this.time.delayedCall(500, () => go(this, "Map"));
   }
 }

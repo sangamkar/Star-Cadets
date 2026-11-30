@@ -85,9 +85,10 @@ export function squash(
 ) {
   const bx = base?.x ?? target.scaleX,
     by = base?.y ?? target.scaleY;
-  scene.tweens.killTweensOf(target);
+  // Only restart our own squash, never other animations on the same object.
+  squashes.get(target)?.stop();
   target.setScale(bx * (1 + amount), by * (1 - amount));
-  scene.tweens.add({
+  const tw = scene.tweens.add({
     targets: target,
     scaleX: bx,
     scaleY: by,
@@ -95,7 +96,10 @@ export function squash(
     ease: "Elastic.easeOut",
     easeParams: [1.2, 0.4],
   });
+  squashes.set(target, tw);
 }
+
+const squashes = new WeakMap<object, Phaser.Tweens.Tween>();
 
 /** Gentle forever bob, for "touch me" invitations. */
 export function bob(scene: Phaser.Scene, target: Phaser.GameObjects.Components.Transform, dy = 12, ms = 1100) {

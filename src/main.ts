@@ -7,6 +7,11 @@ import { Space } from "./scenes/Space";
 import { Moon } from "./scenes/Moon";
 import { Garage } from "./scenes/Garage";
 import { Rest } from "./scenes/Rest";
+import { StarMap } from "./scenes/Map";
+import { Blaster } from "./scenes/Blaster";
+import { Ocean } from "./scenes/Ocean";
+import { Nest } from "./scenes/Nest";
+import { Choir } from "./scenes/Choir";
 import { UI } from "./scenes/UI";
 
 void loadPack().then(async () => {
@@ -21,7 +26,7 @@ void loadPack().then(async () => {
     scale: { mode: Phaser.Scale.NONE, width: Math.round(w * DPR), height: Math.round(h * DPR), zoom: 1 / DPR },
     render: { antialias: true, powerPreference: "high-performance" },
     input: { activePointers: 3 },
-    scene: [Boot, Launch, Space, Moon, Garage, Rest, UI],
+    scene: [Boot, Launch, StarMap, Space, Moon, Garage, Blaster, Ocean, Nest, Choir, Rest, UI],
   });
   watchResize(game);
   if (import.meta.env.MODE === "test") (await import("./testApi")).install(game);

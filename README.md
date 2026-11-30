@@ -1,6 +1,15 @@
 # Star Cadets
 
-A wordless, touch-first space game for 5–6 year olds. Hold anywhere to launch, fly toward your finger to collect star shards, bounce off asteroids, land on the Moon, drive a bouncy rover, find a new rocket part in a crate, and snap it on in the garage.
+A wordless, touch-first space game for 5–6 year olds. Hold anywhere to launch, then pick a planet on the star map. Every planet plays differently:
+
+- **The Moon**: fly through space collecting star shards, land, drive a bouncy rover and find new rocket parts in crates.
+- **Asteroid Belt**: drag to steer, lasers fire by themselves, tap rocks to zap them with lightning. Catch the rainbow star for triple shots, then beat a goofy boss rock to crack it open.
+- **Bubble Sea**: tap anywhere and the submarine's claw shoots down to catch fish, jellyfish, pufferfish (they puff up) and an inky octopus. Six catches bring up a treasure chest.
+- **Critter Nest**: tap eggs to hatch your own unique alien. Tickle, toss and feed your critters; the mushroom is a trampoline. Fed critters grow.
+- **Crystal Planet**: a giant xylophone (tap or swipe across), drum rocks, a moon that turns a beat on, falling stars to catch and a sky you can draw music on.
+- **Space Garage**: snap on new rocket parts and repaint.
+
+Eggs are the big prize on the Asteroid Belt, Bubble Sea and Crystal Planet; they hatch in the nest, and your critters then follow your rocket around the star map and dance on the Crystal Planet. On the map itself, the sun giggles, the planets' eyes follow your rocket, UFOs do loops and comets burst into shards when tapped.
 
 There is nothing to read, no quiz, no score and no way to fail. Everything runs on the device: no accounts, no analytics, no network requests.
 
@@ -34,7 +43,9 @@ When play time is up, the current flight finishes and the rocket goes to sleep b
 
 ## Where things live
 
-- `src/scenes/`: one scene per area (`Launch`, `Space`, `Moon`, `Garage`, `Rest`) plus the `UI` overlay
+- `src/scenes/`: one scene per area (`Launch`, `Map`, `Space`, `Moon`, `Garage`, `Blaster`, `Ocean`, `Nest`, `Choir`, `Rest`) plus the `UI` overlay
+- `src/art/galaxy.ts`: art for the star map and the newer planets
+- `src/game/critters.ts`: hatchable aliens, each drawn from a seed
 - `src/art/textures.ts`: all art, drawn in code at 2× and turned into textures at boot
 - `src/core/audio.ts`: procedural music sequencer and layered sound effects (Web Audio, no files)
 - `src/game/parts.ts`: rocket parts and the order crates reveal them

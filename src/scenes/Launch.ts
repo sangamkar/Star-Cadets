@@ -183,7 +183,7 @@ export class Launch extends Phaser.Scene {
       if (this.rocket.y < this.vh - SKY_H + 600) {
         this.lifted = false;
         audio.thrust(0.6);
-        go(this, "Space", { fromLaunch: true });
+        go(this, "Map");
       }
       return;
     }

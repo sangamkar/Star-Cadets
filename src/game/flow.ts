@@ -3,7 +3,7 @@ import { load, save } from "../core/storage";
 import { timeUp } from "../core/session";
 import { audio } from "../core/audio";
 
-export type SceneKey = "Launch" | "Space" | "Moon" | "Garage" | "Rest";
+export type SceneKey = "Launch" | "Map" | "Space" | "Moon" | "Garage" | "Blaster" | "Ocean" | "Nest" | "Choir" | "Rest";
 
 let busy = false;
 
@@ -29,4 +29,18 @@ export function go(from: Phaser.Scene, to: SceneKey, data: object = {}) {
 export function arrive(scene: Phaser.Scene) {
   busy = false;
   scene.cameras.main.fadeIn(420, 18, 16, 48);
+}
+
+/** Show the round "back to the star map" button while this scene runs. */
+export function homeButton(scene: Phaser.Scene, before?: () => void) {
+  const home = () => {
+    before?.();
+    go(scene, "Map");
+  };
+  scene.game.events.on("home", home);
+  scene.game.events.emit("home-button", true);
+  scene.events.once("shutdown", () => {
+    scene.game.events.off("home", home);
+    scene.game.events.emit("home-button", false);
+  });
 }

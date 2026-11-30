@@ -1,6 +1,7 @@
 import { test, expect } from "vitest";
 import { fresh, migrate, VERSION } from "../src/core/storage";
 import { tick, timeUp } from "../src/core/session";
+import { look } from "../src/game/critters";
 import { DISCOVERY_ORDER, STARTER_PARTS, nextDiscovery, splitPart, partId } from "../src/game/parts";
 
 test("a fresh save starts with the starter rocket", () => {
@@ -54,4 +55,20 @@ test("play time resets at local midnight and respects the limit", () => {
   expect(tick(s, 0, new Date(2026, 0, 2, 8))).toBe(false);
   s.limit = 0;
   expect(tick(s, 9_000_000, day)).toBe(false);
+});
+
+test("version 2 saves keep their rocket and get a welcome egg", () => {
+  const v2 = { version: 2, rocket: { nose: "star", fins: "wing", booster: "turbo", paint: 2 }, owned: [...STARTER_PARTS, "nose.star"], shards: 40 };
+  const s = migrate(JSON.stringify(v2));
+  expect(s.version).toBe(VERSION);
+  expect(s.rocket.nose).toBe("star");
+  expect(s.shards).toBe(40);
+  expect(s.eggs).toBe(1);
+  expect(s.critters).toEqual([]);
+});
+
+test("critters look the same every time for the same seed", () => {
+  expect(look(1234)).toEqual(look(1234));
+  const kinds = new Set(Array.from({ length: 40 }, (_, i) => JSON.stringify(look(i))));
+  expect(kinds.size).toBeGreaterThan(30);
 });

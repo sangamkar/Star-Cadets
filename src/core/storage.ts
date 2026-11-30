@@ -1,6 +1,7 @@
 import { STARTER_PARTS, type RocketBuild } from "../game/parts";
+import type { Critter } from "../game/critters";
 
-export const VERSION = 2;
+export const VERSION = 3;
 
 export const fresh = () => ({
   version: VERSION,
@@ -21,6 +22,20 @@ export const fresh = () => ({
   /** One-time ghost-hand demos already shown. */
   taught: [] as string[],
   flights: 0,
+  /** Eggs waiting in the nest. The first one is a welcome gift. */
+  eggs: 1,
+  /** Hatched alien buddies. */
+  critters: [] as Critter[],
+  /** Seed for the next critter to hatch. */
+  hatched: 0,
+  /** Sea creatures caught (and let go) in the Bubble Sea. */
+  catches: 0,
+  /** Rocks blasted in the asteroid belt. */
+  blasted: 0,
+  /** Notes played on the crystal planet. */
+  notes: 0,
+  /** Planet the rocket last visited, for the star map. */
+  at: "",
   limit: 15,
   day: "",
   elapsed: 0,
@@ -40,10 +55,11 @@ export function migrate(raw: string | null): Save {
   try {
     const old = JSON.parse(raw || "null");
     if (!old || typeof old !== "object" || old.version > VERSION) return s;
-    if (old.version === VERSION) {
+    if (old.version === VERSION || old.version === 2) {
       const merged = { ...s, ...old };
       merged.rocket = { ...s.rocket, ...old.rocket };
-      for (const key of ["owned", "unseen", "stickers", "taught"] as const)
+      merged.version = VERSION;
+      for (const key of ["owned", "unseen", "stickers", "taught", "critters"] as const)
         if (!Array.isArray(merged[key])) merged[key] = [...s[key]];
       for (const p of STARTER_PARTS)
         if (!merged.owned.includes(p)) merged.owned.push(p);

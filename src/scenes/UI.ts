@@ -19,6 +19,7 @@ export class UI extends Phaser.Scene {
   holdRing!: Phaser.GameObjects.Graphics;
   garageBtn!: Phaser.GameObjects.Image;
   garageGlow!: Phaser.GameObjects.Image;
+  homeBtn!: Phaser.GameObjects.Image;
   holdStart = 0;
   saveTimer = 0;
   shown = 0;
@@ -34,6 +35,15 @@ export class UI extends Phaser.Scene {
     this.holdRing = this.add.graphics();
     this.garageGlow = this.add.image(0, 0, "halo").setScale(1.4).setTint(0xffd34f).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD);
     this.garageBtn = this.add.image(0, 0, "btn-garage").setScale(1.1 / RES).setVisible(false).setInteractive({ useHandCursor: true });
+    this.homeBtn = this.add.image(0, 0, "btn-home").setScale(1 / RES).setVisible(false).setInteractive({ useHandCursor: true });
+    this.homeBtn.on("pointerdown", (_p: unknown, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+      ev.stopPropagation();
+      audio.unlock();
+      audio.tap();
+      squash(this, this.homeBtn, 0.25, { x: 1 / RES, y: 1 / RES });
+      this.game.events.emit("home");
+    });
+    this.game.events.on("home-button", (show: boolean) => this.homeBtn.setVisible(show));
     this.layout();
     this.scale.on("resize", this.layout, this);
     this.shown = load().shards;
@@ -79,6 +89,7 @@ export class UI extends Phaser.Scene {
     this.gear.setPosition(vw - 56, 56);
     this.garageBtn.setPosition(vw - 110, vh - 110);
     this.garageGlow.setPosition(vw - 110, vh - 110);
+    this.homeBtn.setPosition(90, vh - 90);
     this.drawMeter();
   }
 

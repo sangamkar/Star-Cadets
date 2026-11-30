@@ -15,6 +15,13 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `test-results/screenshots/${page.viewportSize()!.width}-${name}.png` });
 }
 
+/** Hold the screen until the rocket lifts off (slow machines charge more slowly). */
+async function holdToLaunch(page: Page) {
+  await page.mouse.down();
+  await page.waitForFunction(() => (window.__game.scene("Launch") as unknown as { lifted: boolean }).lifted, null, { timeout: 20000 });
+  await page.mouse.up();
+}
+
 async function fresh(page: Page) {
   await page.goto("/");
   await page.evaluate(() => localStorage.clear());
@@ -37,10 +44,12 @@ test("launch, fly, land, find a part, snap it on and relaunch", async ({ page })
   // Hold anywhere to fire the engines; no text, no menus.
   const vp = page.viewportSize()!;
   await page.mouse.move(vp.width / 2, vp.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(1800);
-  await page.mouse.up();
+  await holdToLaunch(page);
   await shot(page, "02-liftoff");
+  // Lift-off lands on the star map; the Moon trip starts from there.
+  await inScene(page, "Map");
+  await shot(page, "02b-map");
+  await page.evaluate(() => window.__game.visit("moon"));
   await inScene(page, "Space");
   await shot(page, "03-space");
 
@@ -118,9 +127,9 @@ test("flight keeps a smooth frame rate", async ({ page }) => {
   await fresh(page);
   const vp = page.viewportSize()!;
   await page.mouse.move(vp.width / 2, vp.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(1800);
-  await page.mouse.up();
+  await holdToLaunch(page);
+  await inScene(page, "Map");
+  await page.evaluate(() => window.__game.visit("moon"));
   await inScene(page, "Space");
   await page.mouse.move(vp.width * 0.9, vp.height * 0.4);
   await page.mouse.down();
@@ -168,9 +177,7 @@ test("when play time is up the next stop is the overnight rest", async ({ page }
   await page.evaluate(() => window.__game.advance(16 * 60000));
   const vp = page.viewportSize()!;
   await page.mouse.move(vp.width / 2, vp.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(1800);
-  await page.mouse.up();
+  await holdToLaunch(page);
   await inScene(page, "Rest");
   await shot(page, "12-rest");
 });

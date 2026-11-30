@@ -4,7 +4,7 @@ import { audio } from "../core/audio";
 import { load, save } from "../core/storage";
 import { zoomFor } from "../core/view";
 import { burst, calm, confetti, ghostHand, hitStop, shake, squash } from "../game/fx";
-import { arrive, go } from "../game/flow";
+import { arrive, go, homeButton } from "../game/flow";
 import { FLAMES } from "../game/parts";
 
 type MBody = MatterJS.BodyType;
@@ -52,7 +52,7 @@ export class Space extends Phaser.Scene {
     });
   }
 
-  create(data: { fromLaunch?: boolean }) {
+  create(data: { fromLaunch?: boolean; fromMap?: boolean }) {
     this.shards = [];
     this.rocks = [];
     this.blips = [];
@@ -132,7 +132,7 @@ export class Space extends Phaser.Scene {
       density: 0.002,
     });
     this.matter.body.setInertia(this.body, Infinity);
-    if (data.fromLaunch) this.matter.body.setVelocity(this.body, { x: 0, y: -14 });
+    if (data.fromLaunch || data.fromMap) this.matter.body.setVelocity(this.body, { x: 0, y: -14 });
     this.heading = -Math.PI / 2;
 
     const colors = FLAMES[s.rocket.booster];
@@ -199,6 +199,7 @@ export class Space extends Phaser.Scene {
 
     audio.setMood("space");
     arrive(this);
+    homeButton(this);
     if (!s.taught.includes("fly")) this.time.delayedCall(1300, () => this.showHint());
   }
 

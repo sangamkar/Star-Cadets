@@ -5,7 +5,7 @@
 import { load } from "./storage";
 import { clip } from "./familyPack";
 
-export type Mood = "pad" | "space" | "moon" | "garage" | "rest";
+export type Mood = "pad" | "space" | "moon" | "garage" | "rest" | "map" | "blaster" | "ocean" | "nest" | "choir";
 
 type Voice = { bar: number; step: number };
 
@@ -41,6 +41,37 @@ const PROGRESSIONS: Record<Mood, number[][]> = {
     [45, 52, 55, 60],
     [43, 50, 55, 59],
   ],
+  map: [
+    [48, 55, 60, 64],
+    [45, 52, 57, 64],
+    [41, 48, 57, 60],
+    [43, 50, 55, 62],
+  ],
+  blaster: [
+    [45, 52, 57, 60],
+    [41, 48, 53, 57],
+    [43, 50, 55, 59],
+    [40, 47, 52, 55],
+  ],
+  ocean: [
+    [48, 55, 59, 64],
+    [50, 57, 60, 65],
+    [45, 52, 55, 60],
+    [41, 48, 52, 57],
+  ],
+  nest: [
+    [48, 55, 60, 64],
+    [43, 50, 55, 59],
+    [45, 52, 57, 60],
+    [41, 48, 53, 57],
+  ],
+  // Only notes from C pentatonic, so anything the child plays fits.
+  choir: [
+    [48, 55, 60, 64],
+    [45, 52, 57, 60],
+    [48, 55, 62, 64],
+    [45, 52, 55, 60],
+  ],
 };
 
 const TEMPO: Record<Mood, number> = {
@@ -49,6 +80,11 @@ const TEMPO: Record<Mood, number> = {
   moon: 112,
   garage: 104,
   rest: 60,
+  map: 88,
+  blaster: 128,
+  ocean: 72,
+  nest: 116,
+  choir: 100,
 };
 
 const PENTA = [0, 2, 4, 7, 9];
@@ -74,6 +110,8 @@ class Engine {
   thrustFilter?: BiquadFilterNode;
   rumble?: OscillatorNode;
   duckUntil = 0;
+  /** Backing beat on the crystal planet. */
+  groove = false;
 
   unlock() {
     if (this.ctx) {
@@ -203,6 +241,11 @@ class Engine {
       moon: [0, 6, 8, 14],
       garage: [0, 3, 8, 10, 11],
       rest: [0],
+      map: [0, 10],
+      blaster: [0, 2, 4, 6, 8, 10, 12, 14],
+      ocean: [0, 12],
+      nest: [0, 3, 8, 11],
+      choir: this.groove ? [0, 6, 8, 14] : [0],
     };
     if (bassSteps[mood].includes(step))
       this.pluck(hz(chord[0] - 12), t, dur * 3, out, 0.16 * duck, "triangle", 600);
@@ -214,6 +257,11 @@ class Engine {
       moon: 2,
       garage: 2,
       rest: 8,
+      map: 2,
+      blaster: 2,
+      ocean: 3,
+      nest: 2,
+      choir: this.groove ? 4 : 8,
     };
     if (step % arpEvery[mood] === 0) {
       const idx = (step / arpEvery[mood] + bar) % chord.length;
@@ -232,6 +280,21 @@ class Engine {
         this.snare(t, out, 0.06 * duck);
     }
     if (mood === "space" && step % 4 === 2) this.hat(t, out, 0.012);
+    if (mood === "map" && step % 4 === 2) this.hat(t, out, 0.018);
+    if (mood === "blaster") {
+      if (step % 4 === 0) this.kick(t, out, 0.24 * duck);
+      if (step % 2 === 1) this.hat(t, out, 0.03 * duck);
+      if (step === 4 || step === 12) this.snare(t, out, 0.08 * duck);
+    }
+    if (mood === "nest") {
+      if (step === 0 || step === 8) this.kick(t, out, 0.2 * duck);
+      if (step === 4 || step === 12) this.hat(t, out, 0.05 * duck);
+    }
+    if (mood === "choir" && this.groove) {
+      if (step === 0 || step === 8 || step === 10) this.kick(t, out, 0.28);
+      if (step === 4 || step === 12) this.snare(t, out, 0.1);
+      if (step % 2 === 0) this.hat(t, out, 0.035);
+    }
   }
 
   pad(f: number, t: number, len: number, out: AudioNode, vol: number) {
@@ -519,6 +582,129 @@ class Engine {
     const ctx = this.ready();
     if (!ctx || level < 0.05) return;
     this.noiseBurst(ctx.currentTime, 0.05, this.sfx, 0.04 * level, "lowpass", 900);
+  }
+
+  /** Pew! Pitch varies a little so rapid fire doesn't drone. */
+  laser(rainbow = false) {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = rainbow ? "triangle" : "square";
+    const f = (rainbow ? 1500 : 1100) + Math.random() * 300;
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(f * 0.25, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.035, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+    o.connect(g).connect(this.sfx);
+    o.start(t);
+    o.stop(t + 0.15);
+  }
+
+  /** Rock breaking apart. size 0..1 */
+  boom(size: number) {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.noiseBurst(t, 0.2 + size * 0.5, this.sfx, 0.12 + size * 0.2, "lowpass", 2400, 120);
+    this.kick(t, this.sfx, 0.2 + size * 0.3);
+    if (size > 0.8) this.kick(t + 0.12, this.sfx, 0.35);
+  }
+
+  splash() {
+    const ctx = this.ready();
+    if (!ctx) return;
+    this.noiseBurst(ctx.currentTime, 0.35, this.sfx, 0.12, "bandpass", 2400, 500);
+  }
+
+  /** Bloop: a quick upward water blip. */
+  bloop(pitch = 1) {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(260 * pitch, t);
+    o.frequency.exponentialRampToValueAtTime(900 * pitch, t + 0.09);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.14, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    o.connect(g).connect(this.sfx);
+    g.connect(this.reverbSend);
+    o.start(t);
+    o.stop(t + 0.14);
+  }
+
+  /** A crystal bell. index climbs a two-octave pentatonic scale. */
+  bell(index: number) {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const n = 60 + PENTA[((index % 5) + 5) % 5] + 12 * Math.floor(index / 5);
+    this.pluck(hz(n), t, 1.4, this.sfx, 0.13, "sine", 9000, true);
+    this.pluck(hz(n) * 2, t, 0.8, this.sfx, 0.04, "sine", 9000);
+    this.pluck(hz(n) * 3.01, t, 0.4, this.sfx, 0.025, "triangle", 9000);
+  }
+
+  /** Drum rocks: 0 kick, 1 snare, 2 hat, 3 boing. */
+  drum(kind: number) {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    if (kind === 0) this.kick(t, this.sfx, 0.5);
+    else if (kind === 1) this.snare(t, this.sfx, 0.22);
+    else if (kind === 2) this.hat(t, this.sfx, 0.12);
+    else this.bump(0.5);
+  }
+
+  /** Short giggle for tickled critters. */
+  giggle(pitch = 1) {
+    const ctx = this.ready();
+    if (!ctx) return;
+    let t = ctx.currentTime;
+    for (let i = 0; i < 5; i++) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "triangle";
+      const f = (700 + (i % 2) * 180 - i * 30) * pitch;
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 1.3, t + 0.05);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.1, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+      o.connect(g).connect(this.sfx);
+      o.start(t);
+      o.stop(t + 0.08);
+      t += 0.085;
+    }
+  }
+
+  crack() {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    this.noiseBurst(t, 0.06, this.sfx, 0.3, "highpass", 2500);
+    this.noiseBurst(t + 0.05, 0.05, this.sfx, 0.2, "highpass", 3500);
+  }
+
+  munch() {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < 3; i++) this.noiseBurst(t + i * 0.13, 0.07, this.sfx, 0.18, "bandpass", 900 + i * 200);
+  }
+
+  /** Sliding whistle for sky drawing. y01: 0 top .. 1 bottom */
+  swoop(y01: number) {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const i = Math.round((1 - y01) * 10);
+    const t = ctx.currentTime;
+    const n = 64 + PENTA[i % 5] + 12 * Math.floor(i / 5);
+    this.pluck(hz(n), t, 0.25, this.sfx, 0.05, "sine", 9000, true);
   }
 }
 

@@ -66,6 +66,17 @@ function api(game: Phaser.Game) {
       garage.equip(card);
       return card.id;
     },
+    /** Direct access to a scene for smoke tests. */
+    scene: (key: string) => get<Record<string, unknown>>(key),
+    /** Jump straight to any scene (for screenshots and smoke tests). */
+    goto(key: string) {
+      for (const k of active()) game.scene.stop(k);
+      game.scene.start(key, { fromMap: true });
+    },
+    /** Fly from the star map to a planet, as if it were tapped. */
+    visit(id: string) {
+      (get<{ visit(id: string): void }>("Map")).visit(id);
+    },
     tray: () => get<Garage>("Garage").cards.map((c) => c.id),
     advance(ms: number) {
       const s = load();
